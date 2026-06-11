@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>¡Pégale a Edgar!</title>
+    <style>
+        :root {
+            --green-grass: #4caf50;
+            --dirt-hole: #5d4037;
+            --dark-bg: #121212;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--dark-bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Marcador superior */
+        .score-board {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Tablero del juego (Adaptado a pantallas verticales) */
+        .game-container {
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 1 / 1; /* Cuadrado perfecto para móviles */
+            background-color: var(--green-grass);
+            border: 4px solid #388e3c;
+            border-radius: 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 10px;
+            padding: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+
+        /* Madrigueras */
+        .hole {
+            position: relative;
+            background-color: var(--dirt-hole);
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid #3e2723;
+            box-shadow: inset 0 8px 10px rgba(0,0,0,0.6);
+        }
+
+        /* El "Topo" (Tu cara) */
+        .topo {
+            position: absolute;
+            bottom: -100%; /* Escondido por defecto */
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('mi-cara.png'); /* CAMBIA ESTO POR TU ARCHIVO */
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom center;
+            transition: bottom 0.1s ease-out;
+            cursor: pointer;
+        }
+
+        /* Clase que activa JavaScript para mostrar el topo */
+        .topo.active {
+            bottom: 0;
+        }
+
+        /* Botón de control inferior */
+        .controls {
+            margin-top: 20px;
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .btn {
+            background-color: #ff5722;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #e64a19;
+            transition: all 0.1s ease;
+            width: 80%;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #e64a19;
+        }
+
+        /* Efecto visual al golpear (Opcional) */
+        .hit-effect {
+            animation: shake 0.1s ease-in-out;
+        }
+
+        @keyframes shake {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>¡Pégale al Topo! 🔨</h1>
+
+    <div class="score-board">
+        <div>Puntos: <span id="score">0</span></div>
+        <div>Tiempo: <span id="time">30</span>s</div>
+    </div>
+
+    <div class="game-container">
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+        <div class="hole"><div class="topo"></div></div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="start-btn">¡EMPEZAR!</button>
+    </div>
+
+    <script>
+        const holes = document.querySelectorAll('.hole');
+        const topos = document.querySelectorAll('.topo');
+        const scoreBoard = document.querySelector('#score');
+        const timeBoard = document.querySelector('#time');
+        const startBtn = document.querySelector('#start-btn');
+
+        let lastHole;
+        let timeUp = false;
+        let score = 0;
+        let countdown;
+        let gameTimer;
+        let gameDuration = 30; // Tiempo de juego en segundos
+
+        // Función para obtener un hueco aleatorio sin repetir el anterior
+        function randomHole(holes) {
+            const idx = Math.floor(Math.random() * holes.length);
+            const hole = holes[idx];
+            if (hole === lastHole) {
+                return randomHole(holes);
+            }
+            lastHole = hole;
+            return hole;
+        }
+
+        // Controla la salida y velocidad de los topos
+        function peep() {
+            // Velocidad aleatoria entre 600ms y 1.2s (ideal para móvil)
+            const time = Math.random() * (1200 - 600) + 600;
+            const hole = randomHole(holes);
+            const topo = hole.querySelector('.topo');
+            
+            topo.classList.add('active');
+
+            setTimeout(() => {
+                topo.classList.remove('active');
+                if (!timeUp) peep();
+            }, time);
+        }
+
+        // Inicia el juego
+        function startGame() {
+            resetGame();
+            timeUp = false;
+            peep();
+            
+            // Cuenta regresiva del tiempo
+            countdown = setInterval(() => {
+                let timeLeft = parseInt(timeBoard.textContent);
+                if (timeLeft > 0) {
+                    timeBoard.textContent = timeLeft - 1;
+                } else {
+                    clearInterval(countdown);
+                }
+            }, 1000);
+
+            // Fin del juego
+            gameTimer = setTimeout(() => {
+                timeUp = true;
+                startBtn.disabled = false;
+                startBtn.textContent = '¿OTRA VEZ?';
+                alert(`¡Tiempo fuera! Lograste ${score} puntos.`);
+            }, gameDuration * 1000);
+        }
+
+        function resetGame() {
+            score = 0;
+            scoreBoard.textContent = 0;
+            timeBoard.textContent = gameDuration;
+            startBtn.disabled = true;
+            startBtn.textContent = '¡SUERTE!';
+        }
+
+        // Lógica del golpe (Funciona con touch en móvil y click en PC)
+        function bonk(e) {
+            if(!e.isTrusted) return; // Evita trampas con scripts automáticos
+            
+            score++;
+            this.classList.remove('active'); // Se esconde al golpearlo
+            scoreBoard.textContent = score;
+
+            // Pequeño efecto visual en la madriguera al golpear
+            const parent = this.parentElement;
+            parent.classList.add('hit-effect');
+            setTimeout(() => parent.classList.remove('hit-effect'), 100);
+        }
+
+        // Escuchadores de eventos
+        topos.forEach(topo => topo.addEventListener('pointerdown', bonk));
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
